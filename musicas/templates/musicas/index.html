@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Som da Casa | Catálogo musical</title>
+  <style>
+    :root { color-scheme: dark; --bg:#101016; --card:#1b1a24; --muted:#aaa7ba; --accent:#c7f36b; --line:#34313f; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,Segoe UI,Arial,sans-serif; background:radial-gradient(ellipse at 12% 0%,#28223a 0,transparent 38%),var(--bg); color:#f6f4fa; min-height:100vh; }
+    main { width:min(100% - 32px,960px); margin:0 auto; padding:56px 0 72px; }
+    .eyebrow { color:var(--accent); text-transform:uppercase; letter-spacing:.16em; font-size:.75rem; font-weight:700; }
+    h1 { font-size:clamp(2.5rem,8vw,5rem); letter-spacing:-.06em; line-height:.95; margin:14px 0; }
+    h1 span { color:var(--accent); }
+    .intro { color:var(--muted); max-width:580px; line-height:1.6; margin-bottom:34px; }
+    section { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:24px; margin:18px 0; }
+    h2 { margin:0 0 18px; font-size:1.15rem; }
+    form { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; }
+    input { min-width:0; width:100%; border:1px solid var(--line); background:#121119; color:white; padding:12px; border-radius:9px; font:inherit; }
+    input:focus { outline:2px solid var(--accent); border-color:transparent; }
+    #titulo,#artista { grid-column:span 3; } #album {grid-column:span 2} #ano,#genero {grid-column:span 2}
+    button { border:0; background:var(--accent); color:#14170d; font-weight:700; border-radius:9px; padding:11px 15px; cursor:pointer; font:inherit; }
+    form button { grid-column:span 2; }
+    button.secondary { color:#f6f4fa; background:#302d3a; border:1px solid #464151; padding:8px 11px; }
+    button:hover { filter:brightness(1.08); }
+    #mensagem { min-height:1.3em; color:#ff9eaa; margin:14px 0 0; }
+    #lista { display:grid; gap:10px; }
+    .musica { display:flex; justify-content:space-between; align-items:center; gap:18px; border:1px solid var(--line); border-radius:13px; padding:16px; }
+    .titulo { font-weight:700; font-size:1.03rem; } .detalhes { color:var(--muted); margin-top:5px; font-size:.9rem; }
+    .acoes { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+    .vazia { color:var(--muted); padding:12px 0; }
+    @media(max-width:650px) { main{padding-top:36px} section{padding:18px} form{grid-template-columns:1fr 1fr} #titulo,#artista,#album,#ano,#genero,form button{grid-column:span 2} .musica{align-items:flex-start;flex-direction:column}.acoes{justify-content:flex-start} }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Sua coleção, no seu ritmo</div>
+  <h1>Som da <span>Casa.</span></h1>
+  <p class="intro">Um catálogo simples para guardar músicas marcantes, descobrir o que está na coleção e destacar as favoritas.</p>
+  <section>
+    <h2>Adicionar música</h2>
+    <form id="formulario">
+      <input id="titulo" type="text" placeholder="Título da música" aria-label="Título da música" required>
+      <input id="artista" type="text" placeholder="Artista" aria-label="Artista" required>
+      <input id="album" type="text" placeholder="Álbum" aria-label="Álbum" required>
+      <input id="ano" type="number" min="1" max="9999" placeholder="Ano" aria-label="Ano" required>
+      <input id="genero" type="text" placeholder="Gênero musical" aria-label="Gênero musical" required>
+      <button type="submit">Adicionar à coleção</button>
+    </form>
+    <p id="mensagem" role="status" aria-live="polite"></p>
+  </section>
+  <section>
+    <h2>Minha coleção</h2>
+    <div id="lista" aria-live="polite"></div>
+  </section>
+</main>
+<script>
+  const API = "/api/musicas/";
+  const lista = document.getElementById("lista");
+  const formulario = document.getElementById("formulario");
+  const mensagem = document.getElementById("mensagem");
+
+  async function carregarMusicas() {
+    const resposta = await fetch(API);
+    const dados = await resposta.json();
+    lista.replaceChildren();
+    if (!dados.musicas.length) {
+      const vazio = document.createElement("p"); vazio.className = "vazia";
+      vazio.textContent = "Sua coleção ainda está vazia. Adicione a primeira música acima.";
+      lista.appendChild(vazio); return;
+    }
+    for (const musica of dados.musicas) {
+      const item = document.createElement("article"); item.className = "musica";
+      const info = document.createElement("div");
+      const titulo = document.createElement("div"); titulo.className = "titulo";
+      titulo.textContent = `${musica.favorita ? "★ " : ""}${musica.titulo}`;
+      const detalhes = document.createElement("div"); detalhes.className = "detalhes";
+      detalhes.textContent = `${musica.artista} · ${musica.album} · ${musica.ano} · ${musica.genero}`;
+      info.append(titulo, detalhes);
+      const acoes = document.createElement("div"); acoes.className = "acoes";
+      const favorita = document.createElement("button"); favorita.className = "secondary";
+      favorita.textContent = musica.favorita ? "★ Favorita" : "☆ Favoritar";
+      favorita.onclick = () => atualizar(musica.id, { favorita: !musica.favorita });
+      const editar = document.createElement("button"); editar.className = "secondary"; editar.textContent = "Editar título";
+      editar.onclick = async () => {
+        const novoTitulo = prompt("Novo título da música:", musica.titulo);
+        if (novoTitulo === null) return;
+        if (!novoTitulo.trim()) { mensagem.textContent = "O título não pode ficar vazio."; return; }
+        await atualizar(musica.id, { titulo: novoTitulo.trim() });
+      };
+      const excluir = document.createElement("button"); excluir.className = "secondary"; excluir.textContent = "Excluir";
+      excluir.onclick = () => excluirMusica(musica.id);
+      acoes.append(favorita, editar, excluir); item.append(info, acoes); lista.appendChild(item);
+    }
+  }
+
+  formulario.addEventListener("submit", async (evento) => {
+    evento.preventDefault(); mensagem.textContent = "";
+    const nova = {
+      titulo: document.getElementById("titulo").value,
+      artista: document.getElementById("artista").value,
+      album: document.getElementById("album").value,
+      ano: Number(document.getElementById("ano").value),
+      genero: document.getElementById("genero").value,
+    };
+    const resposta = await fetch(API, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(nova) });
+    const dados = await resposta.json();
+    if (!resposta.ok) { mensagem.textContent = dados.erro; return; }
+    formulario.reset(); await carregarMusicas();
+  });
+
+  async function atualizar(id, alteracoes) {
+    mensagem.textContent = "";
+    const resposta = await fetch(`${API}${id}/`, { method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify(alteracoes) });
+    if (!resposta.ok) { const dados = await resposta.json(); mensagem.textContent = dados.erro; return; }
+    await carregarMusicas();
+  }
+  async function excluirMusica(id) {
+    if (!confirm("Excluir esta música da coleção?")) return;
+    const resposta = await fetch(`${API}${id}/`, { method:"DELETE" });
+    if (!resposta.ok) { const dados = await resposta.json(); mensagem.textContent = dados.erro; return; }
+    await carregarMusicas();
+  }
+  carregarMusicas();
+</script>
+</body>
+</html>
